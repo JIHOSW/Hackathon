@@ -5,7 +5,7 @@
 const VERCEL_URL = 'https://munteok-five.vercel.app/';
 
 // 공개 체험 주소(munteok-open)에서만 바꾸는 설정. 제출용 주소에서는 둘 다 꺼 둔다.
-// CLARITY_ID: Microsoft Clarity 프로젝트 ID. 넣으면 동의한 사람에게만 사용 기록을 모은다.
+// CLARITY_ID: Microsoft Clarity 프로젝트 ID. 넣으면 들어오자마자 사용 기록을 모은다(개인정보 안내에서 끌 수 있음).
 // AI_OFF: true면 AI 공고 읽기를 끄고 직접 입력과 예시만 쓴다.
 export const CLARITY_ID = null;
 export const AI_OFF = false;
