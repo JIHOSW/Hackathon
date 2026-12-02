@@ -1500,7 +1500,7 @@ function viewBasis() {
 
 function viewPrivacy() {
   const kv = (k, v) => `<div class="kv col"><span class="k">${k}</span><span class="v small">${v}</span></div>`;
-  const agreed = consentChoice() === 'yes';
+  const recording = consentChoice() !== 'no';   // 기본으로 켜짐. '끄기'를 고른 사람만 꺼짐
   // PC에서는 왼쪽에 무엇을 어디로 보내는지, 오른쪽(.cb)에 지킬 것·보관과 지우기·만든 사람
   return {
     top: 'back',
@@ -1511,13 +1511,13 @@ function viewPrivacy() {
         ${AI_OFF ? kv('공고 사진과 글', '이 체험 주소에서는 AI 공고 읽기를 쓰지 않아 보내지 않아요') : kv('공고 사진과 글', '한끗 서버를 거쳐 Anthropic(미국)의 AI가 읽어요. 한끗 서버는 저장하지 않아요')}
         ${kv('내 상황 (나이, 근무 시간, 번 돈, 받는 지원)', '이 브라우저 안에서만 계산에 써요. 서버로 보내지 않아요')}
         ${CLARITY_ID
-          ? kv('사용 기록 (Microsoft Clarity)', '동의한 경우에만 어느 화면에서 무엇을 눌렀는지, 스크롤과 화면 이동을 Microsoft(미국)로 보내요. 입력한 값과 계산 금액은 가려서 보내지 않아요. 이를 위해 쿠키를 써요') + kv('로그인', '쓰지 않아요')
+          ? kv('사용 기록 (Microsoft Clarity)', '들어오면 바로 어느 화면에서 무엇을 눌렀는지, 스크롤과 화면 이동을 Microsoft(미국)로 보내요. 입력한 값과 계산 금액은 가려서 보내지 않아요. 이를 위해 쿠키를 써요. 원하면 아래에서 끌 수 있어요') + kv('로그인', '쓰지 않아요')
           : kv('로그인 · 쿠키 · 분석 도구', '쓰지 않아요')}
         ${kv('글꼴', 'Pretendard 글꼴을 공개 서비스 jsDelivr에서 불러와요')}
       </div>
       <div class="cb">
-      ${CLARITY_ID ? `<p class="sec">사용 기록 동의</p>
-      <p class="gline">지금은 <b>${agreed ? '동의함' : '동의하지 않음'}</b>이에요. 동의하지 않아도 모든 기능을 똑같이 쓸 수 있어요 <button type="button" class="inline" data-action="${agreed ? 'consentWithdraw' : 'consentAsk'}">${agreed ? '동의 거두기' : '다시 고르기'}</button></p>
+      ${CLARITY_ID ? `<p class="sec">사용 기록</p>
+      <p class="gline">지금은 <b>${recording ? '켜짐' : '꺼짐'}</b>이에요. 꺼도 모든 기능을 똑같이 쓸 수 있어요 <button type="button" class="inline" data-action="${recording ? 'consentWithdraw' : 'consentOn'}">${recording ? '기록 끄기' : '다시 켜기'}</button></p>
       <p class="gline">Microsoft가 사용 기록을 처리하는 방식은 <a href="${LINKS.microsoftPrivacy}" target="_blank" rel="noopener">Microsoft 개인정보처리방침</a>을 따라요</p>` : ''}
       ${AI_OFF ? '' : `<p class="sec">꼭 지켜 주세요</p>
       <p class="gline">공고에 있는 이름, 전화번호, 주소는 지우거나 가리고 올려 주세요. AI로 보내는 내용에는 개인정보가 없어야 해요</p>`}
@@ -1601,8 +1601,8 @@ function sheetCard(id) {
 }
 
 // ---------------- 사용 기록 (공개 체험 주소에서만) ----------------
-// CLARITY_ID가 있을 때만 쓴다. 동의한 사람에게만 Clarity를 불러오고, 화면 본문(입력값·금액)은 가려서 보낸다.
-// 동의 여부는 이 브라우저에만 저장한다. 저장소를 못 쓰면 매번 묻고, 동의 전에는 아무것도 보내지 않는다.
+// CLARITY_ID가 있을 때만 쓴다. 들어오면 바로 Clarity를 켜고(동의 팝업 없음), 화면 본문(입력값·금액)은 가려서 보낸다.
+// 개인정보 처리 안내에서 '기록 끄기'를 누르면 이 브라우저에 'no'를 저장하고, 그 뒤로는 켜지 않는다.
 const CONSENT_KEY = 'munteok-clarity-consent';
 function consentChoice() { try { return localStorage.getItem(CONSENT_KEY); } catch (e) { return null; } }
 function saveConsent(v) { try { localStorage.setItem(CONSENT_KEY, v); } catch (e) { /* 저장하지 못해도 이번 방문에는 고른 대로 동작한다 */ } }
@@ -2602,6 +2602,7 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'consentAsk': state.sheet = { type: 'consent' }; renderSheet(); return;
+    case 'consentOn': saveConsent('yes'); startClarity(); break;
     case 'consentWithdraw': withdrawConsent(); return;
     case 'consentPrivacy': state.sheet = null; state.returnStep = state.step; state.step = 'privacy'; break;
     default: return;
@@ -2613,12 +2614,8 @@ fetch('data/rules.json').then((r) => r.json()).then((rules) => {
   state.rules = rules;
   window.__munteok = state; // 점검용
   restore();
-  // 공개 체험 주소에서만: 동의했으면 사용 기록을 켜고, 아직 고르지 않았으면 묻는다.
-  if (CLARITY_ID) {
-    const choice = consentChoice();
-    if (choice === 'yes') startClarity();
-    else if (choice !== 'no') state.sheet = { type: 'consent' };
-  }
+  // 공개 체험 주소에서만: 묻지 않고 바로 사용 기록을 켠다. 개인정보 안내에서 끈 사람('no')만 켜지 않는다.
+  if (CLARITY_ID && consentChoice() !== 'no') startClarity();
   render();
 }).catch(() => {
   app.innerHTML = '<p class="gline warn" role="alert">계산 규칙을 불러오지 못했어요. 새로고침해 주세요</p>';
